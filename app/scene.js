@@ -12,7 +12,7 @@ import {createRefine} from './refine.js';
 import {build,lmUV,rng,ROOMS,F1,F2,F3,C1,C2} from './model.js';
 
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
-export const FRAMES={taupe:0xb3a797,white:0xf3f0ea,dark:0x55504b};
+export const FRAMES={taupe:0xa39582,white:0xf3f0ea,dark:0x5a493b};
 
 export async function createScene(host,onProgress,R=build()){
  {const C=THREE.ShaderChunk,k='shadowmap_pars_fragment',i=C[k].indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'),j=C[k].indexOf('#elif defined( SHADOWMAP_TYPE_VSM )',i);if(i>0&&j>i)C[k]=C[k].slice(0,i)+`#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
@@ -26,9 +26,9 @@ export async function createScene(host,onProgress,R=build()){
  const cut=new THREE.Plane(new THREE.Vector3(0,-1,0),1e4),clip=[cut];
 
  /* ---------- downloads, with real progress ---------- */
- const PBR=['wall','paint','frame','asphalt','paving','marblefloor','oakfloor','walnut','sand'];// photo-scanned: colour, relief, gloss
+ const PBR=['wall','paint','frame','asphalt','paving','marblefloor','oakfloor','walnut','sand','trav'];// photo-scanned: colour, relief, gloss
  const TEX=[...PBR.flatMap(n=>[n,n+'_n',n+'_r']),'clouds','oak','oak_n','lawn','linen','linen_n','kilim','marble','rug','art1','art2','art3','light'];
- const GLB=['armchair','coffee','roundtable','side','console','pendant','plantpot','dining','vase','anthurium','fern','pachira','coco','curly','boug','grass','car'];
+ const GLB=['armchair','coffee','roundtable','side','console','pendant','plantpot','dining','vase','anthurium','fern','pachira','coco','curly','boug','grass','olive','shrub','reed','car'];
  let done=0;const total=TEX.length+GLB.length+2,step=()=>onProgress(++done/total*.86);
  const tl=new THREE.ImageBitmapLoader();tl.setOptions({imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'});
  const aniso=Math.min(light?2:4,renderer.capabilities.getMaxAnisotropy());
@@ -39,9 +39,10 @@ export async function createScene(host,onProgress,R=build()){
  step();await new Promise(r=>setTimeout(r));
 
  /* ---------- light shared by every material ---------- */
- const U={uBake:{value:T.light},uSky:{value:new THREE.Color()},uSunB:{value:new THREE.Color()},uLamp:{value:new THREE.Color()},uSc:{value:new THREE.Vector3(...lj.scale)},uRoom:{value:null},uRoomOn:{value:0},uBoxA:{value:new THREE.Vector3()},uBoxB:{value:new THREE.Vector3()},uBoxP:{value:new THREE.Vector3()},uMir:{value:null},uMirM:{value:new THREE.Matrix4()},uMirY:{value:0},uMirS:{value:0},uMirOn:{value:0}};
+ const U={uBake:{value:T.light},uSky:{value:new THREE.Color()},uSunB:{value:new THREE.Color()},uLamp:{value:new THREE.Color()},uLampX:{value:new THREE.Color()},uSc:{value:new THREE.Vector3(...lj.scale)},uRoom:{value:null},uRoomOn:{value:0},uBoxA:{value:new THREE.Vector3()},uBoxB:{value:new THREE.Vector3()},uBoxP:{value:new THREE.Vector3()},uMir:{value:null},uMirM:{value:new THREE.Matrix4()},uMirY:{value:0},uMirS:{value:0},uMirOn:{value:0}};
  const dummy=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);dummy.needsUpdate=true;U.uRoom.value=U.uMir.value=dummy;
- function patch(m,probe){m.clippingPlanes=clip;const pv=probe==='v',ub=probe&&!pv?{value:probe}:null;m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);if(ub)s.uniforms.uProbe=ub;
+ const OUT=new Set(['wall','trav','tan','char','frame','yard','rooftile','terrace','stone','soil']);// outdoor finishes: their lamps are off by day
+ function patch(m,probe){m.clippingPlanes=clip;const pv=probe==='v',ub=probe&&!pv?{value:probe}:null;m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);if(OUT.has(m.name))s.uniforms.uLamp=U.uLampX;if(ub)s.uniforms.uProbe=ub;
    s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>\nvarying vec3 vWp;varying vec3 vWn;${pv?'attribute vec3 pv;varying vec3 vPv;':probe?'':'attribute vec2 lmuv;varying vec2 vLm;'}`).replace('#include <project_vertex>',`#include <project_vertex>\n{vec4 q=vec4(transformed,1.);vec3 qn=objectNormal;\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;qn=mat3(instanceMatrix)*qn;\n#endif\nvWp=(modelMatrix*q).xyz;vWn=mat3(modelMatrix)*qn;}${pv?'vPv=pv;':probe?'':'vLm=lmuv;'}`);
    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec3 vWp;varying vec3 vWn;uniform vec3 uSky,uSunB,uLamp,uSc,uBoxA,uBoxB,uBoxP;uniform float uRoomOn;uniform sampler2D uRoom,uMir;uniform mat4 uMirM;uniform float uMirY,uMirS,uMirOn;${pv?'varying vec3 vPv;':probe?'uniform vec3 uProbe[6];':'uniform sampler2D uBake;varying vec2 vLm;float bk(float k){float v=texture2D(uBake,vec2(vLm.x,1.-(vLm.y+k)/3.)).r;return v*v;}'}`)
     .replace('#include <lights_fragment_maps>',`
@@ -67,11 +68,11 @@ export async function createScene(host,onProgress,R=build()){
  const pbr=(n,size,o={},rot)=>({map:rep(n,size,rot),normalMap:rep(n+'_n',size,rot),roughnessMap:rep(n+'_r',size,rot),roughness:1,...o});
  const plaster=pbr('wall',2.6,{normalScale:V2(1.1)}),inner=pbr('paint',1.8,{normalScale:V2(.45)}),conc=pbr('frame',3.2,{normalScale:V2(1)});
  const DEF={
-  wall:{...plaster,color:0xf5e9d6},paint:{...inner,color:0xf4efe6},ceil:{color:0xf8f5ef,roughness:.96},
+  wall:{...plaster,color:0xf3e3ca},tan:{...plaster,color:0xa08d78},char:{...conc,color:0x6a6158},trav:pbr('trav',2.6,{roughness:.9,normalScale:V2(.6),color:new THREE.Color(1.1,1.09,1.08)}),teak:pbr('walnut',1.7,{roughness:.8,color:new THREE.Color(2,1.8,1.25)}),rooftile:pbr('paving',3.4,{color:new THREE.Color(.74,.74,.75)}),yard:pbr('paving',2.8,{color:new THREE.Color(.74,.73,.72)}),joint:{color:0x57453a,roughness:.7},paint:{...inner,color:0xf4efe6},ceil:{color:0xf8f5ef,roughness:.96},
   tile:{map:rep('marble',3.6),roughness:.34},stone:{color:0xb9b2a7,map:rep('marble',2),roughness:.55},marbleW:{map:rep('marble',1.6),roughness:.18},
   marblefloor:pbr('marblefloor',2.6,{roughness:.5,normalScale:V2(.5)}),oakfloor:pbr('oakfloor',2.2,{roughness:.8,normalScale:V2(.7)}),
   terrace:pbr('paving',2.4,{color:new THREE.Color(1.12,1.06,.98)}),paving:pbr('paving',2.8),
-  frame:{...conc,color:FRAMES.taupe},fin:{color:0x1f1f21,roughness:.55,metalness:.35},shutter:{color:0xeeeae3,roughness:.5},gate:{color:0xd9c3a0,roughness:.45},mark:{color:0xe8e4da,roughness:.9},near:{...plaster,color:0xe6dccb},cloth:{color:0x1f5a45,roughness:1,map:rep('linen',.5)},rubber:{color:0x202123,roughness:.85},carpaint:{color:0x9c1212,roughness:.22,metalness:.35},carglass:{color:0x0c1012,roughness:.05,metalness:.5},alloy:{color:0xb8babd,roughness:.3,metalness:.9},taillight:{color:0x7a0808,roughness:.15},oakfurn:{map:rep('oak',1.6),color:0xe6cfb0,roughness:.5},
+  frame:{...conc,color:FRAMES.taupe},fin:{color:0x322e2a,roughness:.55,metalness:.35},shutter:{color:0xeeeae3,roughness:.5},gate:{color:0xd9c3a0,roughness:.45},mark:{color:0xe8e4da,roughness:.9},near:{...plaster,color:0xe6dccb},cloth:{color:0x1f5a45,roughness:1,map:rep('linen',.5)},rubber:{color:0x202123,roughness:.85},carpaint:{color:0x9c1212,roughness:.22,metalness:.35},carglass:{color:0x0c1012,roughness:.05,metalness:.5},alloy:{color:0xb8babd,roughness:.3,metalness:.9},taillight:{color:0x7a0808,roughness:.15},oakfurn:{map:rep('oak',1.6),color:0xe6cfb0,roughness:.5},
   skirt:{color:0xe4dccf,roughness:.38},walnut:pbr('walnut',1.7,{roughness:.8}),walnutH:pbr('walnut',1.7,{roughness:.8},1),
   sand:pbr('sand',4),asphalt:pbr('asphalt',4),curb:{color:0xbfb8ac,roughness:.9},soil:{map:rep('sand',2),color:0xb08a62,roughness:1},
   earth:{...plaster,color:0xd9bb97},dark:{color:0x1b1a19,roughness:.45,metalness:.6},alu:{color:0x25272a,roughness:.4,metalness:.7},brass:{color:0xb58d52,roughness:.3,metalness:1},
@@ -95,7 +96,7 @@ export async function createScene(host,onProgress,R=build()){
    for(let j=0;j<4;j++){const p=q.p[j],o=i*4+j;pos.set([p.x,p.y,p.z],o*3);nor.set([nn.x,nn.y,nn.z],o*3);uv.set(isArt?[[0,0],[1,0],[1,1],[0,1]][j]:a>.75?[p.z,p.y]:b>.6?[p.x,p.z]:c>.5?[p.x,p.y]:[p.z,p.y],o*2);const s=q.nolm?[1.5/LW,1.5/LH]:lmUV(q,j,LW,LH);lm.set(s,o*2)}
    ix.set([i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3],i*6)});
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setAttribute('lmuv',new THREE.BufferAttribute(lm,2));g.setIndex(new THREE.BufferAttribute(ix,1));
-  const m=new THREE.Mesh(g,mat(mk2));m.castShadow=cast==='true'&&!/^(paving|sand|asphalt|curb|mark)$/.test(mk2);m.receiveShadow=mk2!=='glass';if(mk2==='glass')m.renderOrder=5;group(grp).add(m)}
+  const m=new THREE.Mesh(g,mat(mk2));m.castShadow=cast==='true'&&!/^(paving|yard|sand|asphalt|curb|mark)$/.test(mk2);m.receiveShadow=mk2!=='glass';if(mk2==='glass')m.renderOrder=5;group(grp).add(m)}
  {const pre=new THREE.MeshBasicMaterial({colorWrite:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2,clippingPlanes:clip}),by={};for(const q of R.quads)if(!q.proxy&&q.mat!=='glass')(by[q.grp]||=[]).push(q);
   for(const k in by){const l=by[k],pos=new Float32Array(l.length*12),ix=new Uint32Array(l.length*6);l.forEach((q,i)=>{for(let j=0;j<4;j++)pos.set([q.p[j].x,q.p[j].y,q.p[j].z],i*12+j*3);ix.set([i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3],i*6)});const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setIndex(new THREE.BufferAttribute(ix,1));const m=new THREE.Mesh(g,pre);m.renderOrder=-5;m.userData.keep=true;group(k).add(m)}}
  step();await new Promise(r=>setTimeout(r));
@@ -105,7 +106,7 @@ export async function createScene(host,onProgress,R=build()){
  const movers=[];const far=[],PM={},join=[],pmat=k=>PM[k]||=mk(k,'v');for(const m of R.meshes){const pr=probe(),o=new THREE.Mesh(m.geo,m.mover||m.mat==='glass'?mk(m.mat,pr):pmat(m.mat));if(m.m)o.applyMatrix4(m.m);if(!m.mover&&m.mat!=='glass')join.push([o,pr,m.grp,m.at]);if(m.mover)movers.push({o,a:o.rotation.y,q:o.quaternion.clone(),t:0,...m.mover});o.castShadow=o.receiveShadow=true;group(m.grp).add(o)}
  const PALM={};// turn of single palms, where needed
  const lampMats=[],hung=[],SM=new Map();
- for(const p of R.props){const pr=probe(),src=G3[p.name];if(!src)continue;const o=src.clone(),c=SM;o.traverse(q=>{if(!q.isMesh)return;let m=c.get(q.material);if(!m){m=q.material.clone();m.envMapIntensity=1;if(m.alphaTest>0||m.transparent||p.plant&&!/pot|bark/i.test(m.name)){m.transparent=false;m.alphaTest=.45;m.side=THREE.DoubleSide;m.roughness=Math.max(.65,m.roughness)}
+ for(const p of R.props){const pr=probe(),src=G3[p.name];if(!src)continue;const o=src.clone(),c=SM;o.traverse(q=>{if(!q.isMesh)return;let m=c.get(q.material);if(!m){m=q.material.clone();m.envMapIntensity=1;if(m.alphaTest>0||m.transparent||p.plant&&!/pot|bark/i.test(m.name)){m.transparent=false;m.alphaTest=/^(olive|shrub|reed)$/.test(m.name)?.2:.45;m.side=THREE.DoubleSide;m.roughness=Math.max(.65,m.roughness)}
     if(p.name==='pendant'&&/glass|bulb|globe|lamp/i.test(m.name+q.name)){}patch(m,'v');allM.add(m);c.set(q.material,m)}q.material=m;q.castShadow=q.receiveShadow=true});
   if(p.name==='pendant'){// opal globe: light it
    let big=null,sz=0;o.traverse(q=>{if(q.isMesh){q.geometry.computeBoundingBox();const b=new THREE.Box3().setFromObject(q),v=(b.max.x-b.min.x)*(b.max.y-b.min.y);if(b.max.y<.8&&v>sz){sz=v;big=q}}});if(big&&!lampMats.includes(big.material)){big.material.emissive=new THREE.Color(0xffd9a8);big.material.emissiveMap=null;lampMats.push(big.material)}if(big)big.castShadow=false;o.position.set(p.x,p.y-1.17*p.s,p.z)}else o.position.set(p.x,p.y,p.z);
@@ -115,7 +116,7 @@ export async function createScene(host,onProgress,R=build()){
  {const o=G3.car,pr=lj.car.map(a=>new THREE.Vector3(...a));const c=new Map();o.traverse(q=>{if(!q.isMesh)return;let m=c.get(q.material);if(!m){const a=q.material,k=a.name;m=k==='body'?new THREE.MeshPhysicalMaterial({color:0xf2f2ef,roughness:.42,metalness:.05,clearcoat:1,clearcoatRoughness:.03}):k==='glass'?new THREE.MeshPhysicalMaterial({color:0x0a0d0e,roughness:.02,transparent:true,opacity:.82,envMapIntensity:1.5}):a.clone();m.name=k;if(k==='Material__1389'){m.color.set(0xc4c6c8);m.metalness=.9;m.roughness=.2}else if(/^(windows|tinted_window)$/.test(k)){m.roughness=.03;m.opacity=.86;m.depthWrite=false}else if(k==='Material__1498'){m.roughness=.04;m.color.set(0xffffff);m.opacity=.22}m.side=THREE.DoubleSide;m.shadowSide=THREE.DoubleSide;patch(m,pr);allM.add(m);c.set(a,m)}q.material=m;q.castShadow=q.receiveShadow=true});o.position.set(...R.car.p);o.rotation.y=R.car.ry;group('annex').add(o)}
  // palms, bougainvillea and lawn: real plants (scans and photo-textured models)
  {const HT={};for(const n of['coco','curly']){const b=new THREE.Box3().setFromObject(G3[n]);HT[n]=b.max.y-b.min.y}
-  const wild=(n,pr,at,ry,k,sx=1)=>{const o=G3[n].clone();o.traverse(q=>{if(!q.isMesh)return;let m=SM.get(q.material);if(!m){m=q.material.clone();m.envMapIntensity=.6;if(m.alphaTest>0||m.transparent){m.transparent=false;m.alphaTest=.42;m.side=THREE.DoubleSide}patch(m,'v');allM.add(m);SM.set(q.material,m)}q.material=m;q.castShadow=q.receiveShadow=true});o.position.set(...at);o.rotation.y=ry;o.scale.multiply(new THREE.Vector3(k*sx,k,k));group('site').add(o);join.push([o,pr,'site',at])};
+  const wild=(n,pr,at,ry,k,sx=1)=>{const o=G3[n].clone();o.traverse(q=>{if(!q.isMesh)return;let m=SM.get(q.material);if(!m){m=q.material.clone();m.envMapIntensity=.6;if(m.alphaTest>0||m.transparent){m.transparent=false;m.alphaTest=m.name==='boug'?.2:.42;m.side=THREE.DoubleSide}patch(m,'v');allM.add(m);SM.set(q.material,m)}q.material=m;q.castShadow=q.receiveShadow=true});o.position.set(...at);o.rotation.y=ry;o.scale.multiply(new THREE.Vector3(k*sx,k,k));group('site').add(o);join.push([o,pr,'site',at])};
   for(const[x,y,z,h,lean,seed]of R.palms){const pr=probe(),big=h>7;wild(big?'coco':'curly',pr,[x,y,z],PALM[seed]??seed*1.7,big?h*1.12/HT.coco:h*1.05/HT.curly)}
   for(const[x,z,y,seed]of R.climbers){const pr=probe(),q=x<8?1:-1,k=.95+.1*(seed%3);wild('boug',pr,[x-.1*q,y+.42,z],q*Math.PI/2,k,seed%2?1:-1);wild('boug',pr,[x-.16*q,y+.3,z+.75],q*Math.PI/2,k*.8,seed%2?-1:1)}
   const[x0,z0,x1,z1,y]=R.lawn[0],r=rng(5),mt=new THREE.Matrix4(),qt=new THREE.Quaternion(),e=new THREE.Euler(),col=new THREE.Color(),st=light?.38:.3;let src=null;G3.grass.updateWorldMatrix(true,true);G3.grass.traverse(q=>{if(q.isMesh)src=q});const m=src.material.clone();m.transparent=false;m.alphaTest=.35;m.side=THREE.DoubleSide;patch(m,[.5,.5,.62,.5,.5,.5].map(v=>new THREE.Vector3(v,.1,.06)));allM.add(m);
@@ -163,7 +164,7 @@ export async function createScene(host,onProgress,R=build()){
   sun.color.copy(skyU.sunC.value);sun.intensity=I;skyU.sunC.value.multiplyScalar(Math.min(1,I));sun.position.copy(sun.target.position).addScaledVector(D,80);st.day=sm(-6,6,el);skyU.st.value=1-sm(-10,-4,el);
   U.uSky.value.copy(skyU.zen.value).lerp(skyU.hor.value,.42).multiplyScalar(1.12);skyU.gnd.value.setRGB(.46,.36,.25).multiply(U.uSky.value.clone().multiplyScalar(1).add(new THREE.Color().copy(sun.color).multiplyScalar(I*.16*Math.max(0,D.y))));
   U.uSunB.value.copy(sun.color).multiplyScalar(I/1);st.auto=.3+.7*(1-sm(1,9,el));applyLamps();scene.fog=new THREE.Fog(skyU.hor.value.clone().lerp(skyU.zen.value,.12),60,330);envDirty=true;renderer.shadowMap.needsUpdate=true;roomKey=null}
- function applyLamps(){const n=st.lamps=lampsOn===null?st.auto:lampsOn?1:0;const day=st.day;U.uLamp.value.setRGB(1,.8,.58).multiplyScalar(n*(1.15+.35*day));const e=n*(1.5+1.5*day);M.led&&(M.led.emissiveIntensity=e);M.lamp&&(M.lamp.emissiveIntensity=e*1.4);for(const m of lampMats)m.emissiveIntensity=n*(1+day);roomKey=null}
+ function applyLamps(){const n=st.lamps=lampsOn===null?st.auto:lampsOn?1:0;const day=st.day;U.uLamp.value.setRGB(1,.8,.58).multiplyScalar(n*(1.15+.35*day));U.uLampX.value.copy(U.uLamp.value).multiplyScalar(lampsOn===null?clamp((st.auto-.3)/.7,0,1)/Math.max(n,.01):1);const e=n*(1.5+1.5*day);M.led&&(M.led.emissiveIntensity=e);M.lamp&&(M.lamp.emissiveIntensity=e*1.4);for(const m of lampMats)m.emissiveIntensity=n*(1+day);roomKey=null}
  function setLamps(v){lampsOn=v;applyLamps()}
  function refreshEnv(){envRT?.dispose();envRT=pm.fromScene(envS,0,.1,10);scene.environment=envRT.texture;envDirty=false}
 
