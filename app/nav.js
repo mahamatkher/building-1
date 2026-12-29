@@ -22,9 +22,9 @@ export function createNav(R){
     const near=blocked(x+.22,z,y)||blocked(x-.22,z,y)||blocked(x,z+.22,y)||blocked(x,z-.22,y),g=n.g+Math.hypot(a,b)*H*(near?1.7:1)+Math.abs(y-n.y)*.4,k=id(n.i+a,n.j+b,y),o=open.get(k);if(o&&o.g<=g)continue;const q={i:n.i+a,j:n.j+b,x,z,y,g,p:n};q.f=g+h(q);if(o)o.done=1;open.set(k,q);push(q)}}
   if(!best)return null;const P=[];for(let n=best;n;n=n.p)P.push({x:n.x,y:n.y,z:n.z});P.reverse();
   // pull the string tight, but keep every step on slopes
-  const out=[P[0]];let i=0;while(i<P.length-1){let j=Math.min(P.length-1,i+26);while(j>i+1&&!clear(P[i],P[j]))j--;out.push(P[j]);i=j}if(clear(out.at(-1),T))out.push(T);return out}
+  const out=[P[0]];let i=0;while(i<P.length-1){let j=Math.min(P.length-1,i+26);while(j>i+1&&!clear(P[i],P[j]))j--;out.push(P[j]);i=j}if(clear(out[out.length-1],T))out.push(T);return out}
  const street=(x,z)=>!R.inPlot(x,z);
  return{street,ground,blocked,step,route,clear}}
 // evenly spaced, softened path
-export function smooth(P,ds=.12){const pts=[];for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],n=Math.max(1,Math.round(Math.hypot(b.x-a.x,b.z-a.z)/ds));for(let k=0;k<n;k++){const t=k/n;pts.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t})}}pts.push({...P.at(-1)});
+export function smooth(P,ds=.12){const pts=[];for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],n=Math.max(1,Math.round(Math.hypot(b.x-a.x,b.z-a.z)/ds));for(let k=0;k<n;k++){const t=k/n;pts.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t})}}pts.push({...P[P.length-1]});
  for(let r=0;r<3;r++)for(let i=1;i<pts.length-1;i++)for(const k of['x','z'])pts[i][k]=(pts[i-1][k]+2*pts[i][k]+pts[i+1][k])/4;return pts}

@@ -7,8 +7,7 @@
 <meta name="description" content="Interactive 3D walkthrough of Building 1, a double villa in Chad, built from its architectural drawings. Walk through every room, take a guided tour, cut the house open floor by floor, change the hour and the finishes, measure distances and view the plans and elevations. In French, English and Arabic.">
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 29V4h26v25h-5V9H8v20z' fill='%238f8474'/%3E%3Cpath d='M11 13h8v16h-8z' fill='%23161413'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
-<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+<link rel="stylesheet" href="style.css?v=d4f63a7a">
 </head>
 <body>
 <main id="view">
@@ -18,7 +17,7 @@
   <div id="ruler" hidden></div>
   <svg id="line" aria-hidden="true"><path/><circle r="5"/><circle r="5"/></svg>
   <div id="fade"></div>
-  <div id="load"><p></p><progress max="1" value="0"></progress></div>
+  <div id="load"><p>Building 1</p><progress max="1" value="0"></progress></div>
 </main>
 <aside id="side">
   <header><h1>Building 1</h1><p id="place"></p></header>
@@ -40,6 +39,12 @@
   </div>
 </footer>
 <dialog id="sheets"><header><nav></nav><button id="b-close"></button></header><div id="paper"><img alt=""></div><footer><button id="b-see"></button></footer></dialog>
-<script type="module" src="main.js"></script>
+<script>
+// says so when the 3D script itself cannot run, instead of staying blank
+function b1Fail(){if(window.villa)return;var p=document.querySelector('#load p'),g=document.querySelector('#load progress');p.textContent=/^fr/.test(navigator.language)?'La 3D n\u2019a pas pu d\u00e9marrer. Mettez votre navigateur \u00e0 jour ou essayez Chrome ou Firefox.':'3D could not start. Update your browser, or try Chrome or Firefox.';g.style.display='none'}
+window.onerror=function(m,f){if(/app\.js/.test(f||''))b1Fail()};
+</script>
+<noscript><p>JavaScript is needed for the 3D visit.</p></noscript>
+<script defer src="app.js?v=3d3c7c9c" onerror="b1Fail()"></script>
 </body>
 </html>

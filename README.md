@@ -2,7 +2,7 @@
 
 Double villa in Chad, built from the drawings in the parent folder (Immarna Construction, December 2026).
 
-**To open it:** double-click `Open walkthrough.cmd` (needs Node.js), then use Chrome, Edge or Firefox.
+**To open it:** double-click `Open walkthrough.cmd` (needs Node.js), then use Chrome, Edge, Firefox or Safari (made for Safari 15 and later).
 `app/` is a plain static site: copy it to any web host to publish it.
 
 ## Controls
@@ -38,5 +38,6 @@ Kept as before, because the renders differ from each other or from the drawings:
 - Car: Land Cruiser V8, as asked, instead of the red hatchback.
 
 ## Changing the model
+The page loads `app/app.js`, one file made from the other scripts. After any change in `app/*.js` or `style.css`, run `node bundle.mjs` from `build/`.
 `app/model.js` holds the building. After moving walls or lamps, recompute the light from `build/`: `node bake.mjs 56` (about 1.5 minutes, needs WSL with g++).
 Tests, from `build/`: `node navtest.mjs`, `node tourtest.mjs`, and with the server running `node ui.mjs desk`, `node ui.mjs phone`, `node rooms.mjs`.
