@@ -32,7 +32,10 @@ export async function createScene(host,onProgress,R=build()){
  let done=0;const total=TEX.length+GLB.length+2,step=()=>onProgress(++done/total*.86);
  const tl=new THREE.ImageBitmapLoader();tl.setOptions({imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'});
  const aniso=Math.min(light?2:4,renderer.capabilities.getMaxAnisotropy());
- const tex=n=>tl.loadAsync(`tex/${n}.webp`).then(b=>{const t=new THREE.CanvasTexture(b);t.flipY=false;if(n==='light'){t.generateMipmaps=false;t.minFilter=THREE.LinearFilter}else if(n==='clouds'){t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;t.wrapS=THREE.RepeatWrapping}else{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=aniso;if(!/_[nr]$/.test(n))t.colorSpace=THREE.SRGBColorSpace}step();return[n,t]});
+ // Safari before 17 handles image bitmaps badly: plain images there, and wherever bitmaps fail
+ const sv=/^((?!chrome|android).)*safari/i.test(navigator.userAgent)&&/Version\/(\d+)/.exec(navigator.userAgent),plain=!window.createImageBitmap||sv&&+sv[1]<17,il=new THREE.ImageLoader();
+ const img=u=>plain?il.loadAsync(u):tl.loadAsync(u).catch(()=>il.loadAsync(u));
+ const tex=n=>img(`tex/${n}.webp`).then(b=>{const t=new THREE.Texture(b);t.needsUpdate=true;t.flipY=b instanceof HTMLImageElement;if(n==='light'){t.generateMipmaps=false;t.minFilter=THREE.LinearFilter}else if(n==='clouds'){t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;t.wrapS=THREE.RepeatWrapping}else{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=aniso;if(!/_[nr]$/.test(n))t.colorSpace=THREE.SRGBColorSpace}step();return[n,t]});
  const gl=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
  const[tx,gx,lj]=await Promise.all([Promise.all(TEX.map(tex)),fetch('props.json').then(r=>r.json()).then(j=>Promise.all(GLB.map(n=>gl.parseAsync(Uint8Array.from(atob(j[n]),c=>c.charCodeAt(0)).buffer,'').then(g=>{step();return[n,g.scene]})))),fetch('light.json').then(r=>r.json())]);step();
  const T=Object.fromEntries(tx),G3=Object.fromEntries(gx);await new Promise(r=>setTimeout(r));
@@ -88,7 +91,7 @@ export async function createScene(host,onProgress,R=build()){
  const mat=k=>M[k]||=(k==='glass'?glass:mk(k));
 
  /* ---------- the building: quads merged by material and part ---------- */
- const parts={},group=n=>parts[n]||=scene.add(new THREE.Group()).children.at(-1);const[LW,LH]=R.lm,buckets=new Map();
+ const parts={},group=n=>parts[n]||=scene.add(new THREE.Group()).children.slice(-1)[0];const[LW,LH]=R.lm,buckets=new Map();
  for(const q of R.quads){if(q.proxy)continue;const k=q.mat+'|'+q.grp+'|'+q.cast;(buckets.get(k)||buckets.set(k,[]).get(k)).push(q)}
  const e1=new THREE.Vector3(),e2=new THREE.Vector3(),nn=new THREE.Vector3();
  for(const[k,l]of buckets){const[mk2,grp,cast]=k.split('|'),n=l.length,pos=new Float32Array(n*12),nor=new Float32Array(n*12),uv=new Float32Array(n*8),lm=new Float32Array(n*8),ix=new Uint32Array(n*6);const isArt=mk2.startsWith('art');
